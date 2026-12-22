@@ -1,6 +1,10 @@
 import test from 'node:test'
+import {spawnSync} from 'node:child_process'
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import assert from 'node:assert/strict'
-import {schemaIssues,validate,contractIssues,inspect,diffContracts,runSuite} from '../src/engine.mjs'
+import {schemaIssues,validate,contractIssues,inspect,diffContracts,runSuite,fixtureIssues} from '../src/engine.mjs'
 import {v1,v2,fixtures} from '../src/fixtures.mjs'
 test('every deterministic expectation is met',()=>{const results=runSuite(v1,fixtures);assert.equal(results.length,12);assert.equal(results.filter(r=>r.consistent).length,12);assert.equal(results.filter(r=>r.pass).length,4)})
 test('strict integer and numeric inclusivity',()=>{const s={type:'integer',minimum:1,maximum:100};assert.deepEqual(validate(1,s),[]);assert.deepEqual(validate(100,s),[]);assert.equal(validate(0,s)[0].code,'minimum');assert.equal(validate(101,s)[0].code,'maximum');assert.equal(validate(2.5,s)[0].code,'type');assert.equal(validate('2',s)[0].code,'type')})
@@ -18,3 +22,43 @@ test('directional diff spots narrowed requests and broadened responses',()=>{con
 test('request loosening and response narrowing compatible',()=>{const c=structuredClone(v1);c.operations[0].request.properties.quantity.maximum=200;c.operations[0].responses[201].properties.quantity.maximum=50;assert.equal(diffContracts(v1,c).changes.filter(x=>x.severity==='breaking').length,0)})
 test('open object additional fields may violate old client contract',()=>{const c=structuredClone(v1);c.operations[0].responses[201].additionalProperties=true;assert.ok(diffContracts(v1,c).changes.some(x=>x.pointer.endsWith('/additionalProperties')&&x.severity==='breaking'))})
 test('schema-invalid contract diff refuses comparator',()=>{const c=structuredClone(v2);c.operations[0].request.minimum=2;assert.equal(diffContracts(v1,c).valid,false)})
+
+test('prototype-shaped type names are rejected without throwing',()=>{
+ for(const type of ['constructor','__proto__','toString',null,{},[]])assert.ok(schemaIssues({type}).some(e=>e.code==='type'))
+})
+test('unknown contract and operation metadata do not silently pass',()=>{
+ const c=structuredClone(v1);c.openapi='3.1.0';c.operations[0].headers={}
+ assert.equal(contractIssues(c).filter(e=>e.code==='unsupported').length,2)
+})
+test('invalid suite metadata fails closed even for all-negative fixtures',()=>{
+ const c=structuredClone(v1);c.operations=[]
+ assert.throws(()=>runSuite(c,[fixtures[2]]),/Invalid suite configuration/)
+ for(const f of [[],null,[null],[{...fixtures[0],expected:'true'}],[fixtures[0],fixtures[0]]]){
+  assert.ok(fixtureIssues(f).length);assert.throws(()=>runSuite(v1,f),/Invalid suite configuration/)
+ }
+})
+test('explicit malformed exchanges remain useful negative fixtures',()=>{
+ assert.equal(runSuite(v1,[{id:'bad',title:'Malformed exchange',expected:false,exchange:null}])[0].consistent,true)
+})
+test('candidate run identifies exact regressions in original collection',()=>{
+ assert.deepEqual(runSuite(v2,fixtures).filter(r=>!r.consistent).map(r=>r.id),['CF-01','CF-02','CF-08'])
+})
+test('invalid comparison indicates which document failed',()=>{
+ const c=structuredClone(v2);c.operations=[]
+ assert.equal(diffContracts(v1,c).issues[0].document,'candidate')
+ assert.equal(diffContracts(c,v2).issues[0].document,'baseline')
+})
+test('CLI separates invalid input from regression exit codes',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'contractforge-cli-'))
+ try{
+  const good=join(dir,'good.json'),bad=join(dir,'bad.json'),suite=join(dir,'suite.json'),invalid=join(dir,'invalid.json'),exchange=join(dir,'exchange.json'),candidate=join(dir,'candidate.json')
+  for(const [p,o] of [[good,v1],[candidate,v2],[bad,{name:'broken',operations:[]}],[suite,fixtures],[invalid,[]],[exchange,fixtures[0].exchange]])writeFileSync(p,JSON.stringify(o))
+  const cli=(...args)=>spawnSync(process.execPath,['scripts/cli.mjs',...args],{encoding:'utf8'}).status
+  assert.equal(cli('run',good,suite),0)
+  assert.equal(cli('run',candidate,suite),1)
+  assert.equal(cli('run',bad,suite),2)
+  assert.equal(cli('run',good,invalid),2)
+  assert.equal(cli('inspect',bad,exchange),2)
+  assert.equal(cli('diff',good,bad),2)
+ }finally{rmSync(dir,{recursive:true,force:true})}
+})

@@ -33,6 +33,24 @@ try:
         with page.expect_download() as download:page.get_by_role('button',name='Export report').click()
         result=json.loads(pathlib.Path(download.value.path()).read_text())
         assert result['kind']=='suite' and len(result['results'])==12
+        page.locator('#suite-contract').select_option('candidate')
+        assert page.locator('#suite-table').inner_text().count('REGRESSION')==3
+        if os.environ.get('CAPTURE')=='1':page.screenshot(path=str(root/'docs/candidate-suite.png'),full_page=True)
+        with page.expect_download() as download:page.get_by_role('button',name='Export report').click()
+        candidate_report=json.loads(pathlib.Path(download.value.path()).read_text())
+        assert candidate_report['source']=='candidate' and candidate_report['contractDocument']['name'].endswith('candidate v2')
+        assert len(candidate_report['fixtures'])==12
+        page.locator('#suite-table tr').first.get_by_role('button',name='Inspect').click()
+        assert page.locator('#verdict').inner_text()=='Contract violation'
+        assert 'candidate v2' in page.locator('#inspect-contract').inner_text()
+        assert '/warehouse' in page.locator('#issue-list').inner_text()
+        page.get_by_role('button',name='Compatibility diff').click()
+        page.locator('#new-contract').fill('{}')
+        page.get_by_role('button',name='Run collection').click()
+        assert 'Configuration error:' in page.locator('#suite-context').inner_text()
+        assert page.locator('#export').is_disabled()
+        page.get_by_role('button',name='Reset fixtures').click()
+        assert page.locator('#verdict').inner_text()=='Contract satisfied'
         assert not errors,errors
         assert not external,external
         mobile=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
@@ -41,6 +59,6 @@ try:
         assert mobile.locator('#verdict').inner_text()=='Contract satisfied'
         if os.environ.get('CAPTURE')=='1':mobile.screenshot(path=str(root/'docs/mobile.png'),full_page=True)
         browser.close()
-    print('Browser smoke passed: fixture selection, violation pointer, malformed JSON, reset, compatibility diff, suite, JSON export, mobile width and no external requests.')
+    print('Browser smoke passed: fixture selection, violation pointer, malformed JSON, reset, compatibility diff, baseline/candidate suites, candidate drilldown, configuration rejection, JSON export, mobile width and no external requests.')
 finally:
     server.terminate();server.wait(timeout=5)

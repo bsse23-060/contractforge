@@ -14,7 +14,7 @@ export function schemaIssues(schema,p='/schema',depth=0){
  if(!plain(schema))return [problem(p,'schema','Expected a schema object')]
  for(const k of Object.keys(schema))if(!supported.has(k))errors.push(problem(path(p,k),'unsupported','Unsupported keyword '+k))
  const t=schema.type
- if(!types.includes(t))errors.push(problem(path(p,'type'),'type','Expected one supported scalar type'))
+ if(!types.includes(t)){errors.push(problem(path(p,'type'),'type','Expected one supported scalar type'));return errors}
  const allowed={object:['properties','required','additionalProperties'],array:['items','minItems','maxItems'],string:['minLength','maxLength'],number:numeric,integer:numeric,boolean:[],null:[]}[t]??[]
  for(const k of Object.keys(schema))if(supported.has(k)&&!['type','enum',...allowed].includes(k))errors.push(problem(path(p,k),'keyword-type','Keyword does not apply to '+t))
  if(own(schema,'enum')&&(!Array.isArray(schema.enum)||!schema.enum.length||schema.enum.some(v=>!['string','number','integer','boolean','null'].includes(t)||!matches(v,t))||new Set(schema.enum.map(JSON.stringify)).size!==schema.enum.length))errors.push(problem(path(p,'enum'),'enum','Enum must have unique scalar values matching type'))
@@ -32,9 +32,13 @@ export function schemaIssues(schema,p='/schema',depth=0){
 export function contractIssues(contract){
  if(!plain(contract)||!Array.isArray(contract.operations)||typeof contract.name!=='string')return [problem('/','contract','Expected name and operations array')]
  const errors=[],seen=new Set()
+ for(const k of Object.keys(contract))if(!['name','operations'].includes(k))errors.push(problem(path('',k),'unsupported','Unsupported contract keyword '+k))
+ if(!contract.name.trim())errors.push(problem('/name','name','Contract name must not be blank'))
+ if(!contract.operations.length)errors.push(problem('/operations','operations','Expected at least one operation'))
  for(const [i,op] of contract.operations.entries()){
   const p='/operations/'+i
   if(!plain(op)||!['GET','POST','PUT','PATCH','DELETE'].includes(op.method)||typeof op.path!=='string'||!op.path.startsWith('/')){errors.push(problem(p,'operation','Expected supported uppercase method and slash-prefixed literal path'));continue}
+  for(const k of Object.keys(op))if(!['method','path','request','responses'].includes(k))errors.push(problem(path(p,k),'unsupported','Unsupported operation keyword '+k))
   if(/[{}?#]/.test(op.path))errors.push(problem(path(p,'path'),'path','Literal paths only; query, templates and fragments unsupported'))
   const key=op.method+' '+op.path
   if(seen.has(key))errors.push(problem(p,'duplicate','Duplicate operation '+key))
@@ -81,13 +85,29 @@ export function inspect(contract,exchange){
  else errors.push(...validate(exchange.response,op.responses[exchange.status]).map(e=>({...e,phase:'response'})))
  return {pass:errors.length===0,operation:op.method+' '+op.path,issues:errors}
 }
+export function fixtureIssues(fixtures){
+ if(!Array.isArray(fixtures)||!fixtures.length)return [problem('/','fixtures','Expected a nonempty fixture array')]
+ const errors=[],seen=new Set()
+ for(const [i,f] of fixtures.entries()){
+  const p='/'+i
+  if(!plain(f)){errors.push(problem(p,'fixture','Expected fixture object'));continue}
+  if(typeof f.id!=='string'||!f.id.trim()||seen.has(f.id))errors.push(problem(p+'/id','fixture-id','Expected unique nonblank fixture ID'))
+  seen.add(f.id)
+  if(typeof f.title!=='string'||!f.title.trim())errors.push(problem(p+'/title','fixture-title','Expected nonblank title'))
+  if(typeof f.expected!=='boolean')errors.push(problem(p+'/expected','fixture-expectation','Expected explicit boolean verdict'))
+  if(!own(f,'exchange'))errors.push(problem(p+'/exchange','fixture-exchange','Expected explicit exchange (may intentionally be malformed)'))
+ }
+ return errors
+}
 export function runSuite(contract,fixtures){
+ const errors=[...contractIssues(contract),...fixtureIssues(fixtures)]
+ if(errors.length)throw new Error('Invalid suite configuration: '+errors.map(e=>e.pointer+' '+e.message).join('; '))
  return fixtures.map(f=>{const result=inspect(contract,f.exchange);return {id:f.id,title:f.title,expected:f.expected,consistent:result.pass===f.expected,...result}})
 }
 /** A directional conservative compatibility check. A consumer relying on v1 should
  * still send accepted requests and receive only responses consistent with v1. */
 export function diffContracts(oldC,newC){
- const errors=[...contractIssues(oldC),...contractIssues(newC)]
+ const errors=[...contractIssues(oldC).map(e=>({...e,document:'baseline'})),...contractIssues(newC).map(e=>({...e,document:'candidate'}))]
  if(errors.length)return {valid:false,changes:[],issues:errors}
  const changes=[]
  const emit=(severity,p,message)=>changes.push({severity,pointer:p,message})

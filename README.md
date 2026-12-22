@@ -8,24 +8,25 @@ A browser-first software quality engineering lab, inspired by API-client workflo
 
 ![ContractForge inspector with an intentionally rejected response](docs/inspector.png)
 
-[Compatibility screenshot](docs/compatibility.png) · [Mobile screenshot](docs/mobile.png)
+[Candidate regression screenshot](docs/candidate-suite.png) · [Compatibility screenshot](docs/compatibility.png) · [Mobile screenshot](docs/mobile.png)
 
 ## What it does
 
 - **Exchange inspector:** select a deterministic warehouse reservation fixture or edit the method, path, request body, response status and body. Check it against the v1 contract.
 - **Evidence:** failures include phase (routing/request/response/contract), JSON Pointer, constraint code, and readable explanation.
-- **Negative regression tests:** compare expected and actual pass/reject results; a rejected bad exchange is a *successful regression expectation*, not a failed suite test.
+- **Baseline/candidate regression tests:** select the edited candidate in Collection results to test the original expectations against a proposed release; click Inspect to validate against the exact tested version.  compare expected and actual pass/reject results; a rejected bad exchange is a *successful regression expectation*, not a failed suite test.
 - **Compatibility check:** compare two editable contract documents, directionally checking old-valid requests against new acceptance and new-valid responses against old expectations.
-- **Report export:** JSON evidence includes the complete local exchange and validation result, suite verdicts or compatibility diff. No report is transmitted to a server.
+- **Report export:** JSON evidence includes the complete contract document, local exchange and validation result, labelled fixtures with suite verdicts, or both sides of a compatibility diff. No report is transmitted to a server.
 - **CLI and CI:** use the exact browser engine from the CLI and automated tests.
 
 ## Verified deterministic results
 
 | Verification | Result |
 |---|---|
-| Engine unit tests | **16/16 passed** |
+| Engine unit tests | **23/23 passed** |
 | Chromium browser workflow | **Passed** (selection, editing, parse error, compatibility, suite, export, mobile, no external requests) |
 | Synthetic regression collection | **12/12 expectations met** · 4 valid exchanges, 8 rejected exchanges |
+| Candidate regression run | **3 regressions** against original expectations: CF-01, CF-02, CF-08 |
 | Deliberate v1→v2 change | **7 breaking findings**, 1 compatible finding |
 
 The seven findings are deliberately introduced into the mock contract: narrowed quantity policy, new mandatory request property, removed required response property and broadened response state on both the create and list routes, and a new undeclared status. These counts are fixture results, not production coverage, security results, or guarantees of backwards compatibility.
@@ -47,6 +48,8 @@ node scripts/cli.mjs run examples/contract-v1.json examples/exchanges.json
 node scripts/cli.mjs diff examples/contract-v1.json examples/contract-v2.json
 ```
 
+CLI exit codes: 0 = successful expectation or no breaking finding, 1 = contract rejection/regression/breaking finding, 2 = invalid configuration, malformed input or command usage. A malformed fixture collection (empty, non-boolean expectation, duplicate ID or missing explicit exchange) cannot silently pass, even for negative fixtures.
+
 No installation is needed for the engine, CLI or local web app. The server binds loopback and exposes only the static app files. The browser smoke test (also executed by CI) uses Python Playwright: `python -m pip install playwright==1.62.0`, `python -m playwright install chromium`, then `python tests/browser-smoke.py`. If installing browser executables is not possible, use an existing Chromium binary via the `CHROMIUM_PATH` environment variable.
 
 ## Supported contract subset
@@ -63,7 +66,7 @@ Each schema requires one type from object, array, string, number, integer, boole
 | String | minLength, maxLength (Unicode code points) |
 | Number/integer | minimum, maximum (inclusive) |
 
-Unsupported schema keywords are rejected instead of silently ignored. This project uses a **custom, JSON Schema-inspired subset**, not complete JSON Schema or OpenAPI compliance. No references, unions, templates, query parameters, headers, auth, regex, formats, content negotiation, streaming, actual HTTP execution, or external services. The diff does not infer business semantics; it conservatively flags known violations of directional constraints and may report changes even where combined constraints make a value impossible. A no-findings result is not a guarantee of compatibility.
+Unknown contract/operation keys and unsupported schema keywords are rejected instead of silently ignored. This project uses a **custom, JSON Schema-inspired subset**, not complete JSON Schema or OpenAPI compliance. No references, unions, templates, query parameters, headers, auth, regex, formats, content negotiation, streaming, actual HTTP execution, or external services. The diff does not infer business semantics; it conservatively flags known violations of directional constraints and may report changes even where combined constraints make a value impossible. A no-findings result is not a guarantee of compatibility.
 
 ## Design
 
