@@ -1,0 +1,15 @@
+{
+  "method": "POST",
+  "path": "/reservations",
+  "status": 201,
+  "request": {
+    "sku": "AX-91",
+    "quantity": 4
+  },
+  "response": {
+    "id": 42,
+    "sku": "AX-91",
+    "quantity": 4,
+    "state": "reserved"
+  }
+}

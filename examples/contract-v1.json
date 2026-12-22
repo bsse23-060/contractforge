@@ -1,0 +1,128 @@
+{
+  "name": "Warehouse reservations · v1",
+  "operations": [
+    {
+      "method": "POST",
+      "path": "/reservations",
+      "request": {
+        "type": "object",
+        "required": [
+          "sku",
+          "quantity"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sku": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 12
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "responses": {
+        "201": {
+          "type": "object",
+          "required": [
+            "id",
+            "sku",
+            "quantity",
+            "state"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sku": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 12
+            },
+            "quantity": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "reserved",
+                "shipped"
+              ]
+            }
+          }
+        },
+        "400": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "INVALID_QUANTITY",
+                "NOT_FOUND"
+              ]
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/reservations",
+      "responses": {
+        "200": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "sku",
+              "quantity",
+              "state"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "sku": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 12
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "reserved",
+                  "shipped"
+                ]
+              }
+            }
+          },
+          "maxItems": 100
+        }
+      }
+    }
+  ]
+}

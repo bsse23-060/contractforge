@@ -1,0 +1,57 @@
+import {inspect,runSuite,diffContracts} from './src/engine.mjs'
+import {v1,v2,fixtures} from './src/fixtures.mjs'
+const $=id=>document.getElementById(id),el=(tag,text='',className='')=>{const n=document.createElement(tag);n.textContent=text;if(className)n.className=className;return n},json=x=>JSON.stringify(x,null,2)
+let selected=fixtures[0],report=null
+const view=(name)=>{
+ for(const n of ['inspect','compat','suite']){$(n).hidden=n!==name;const b=$(n+'-tab');if(n===name)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
+ report=null;$('export').disabled=true
+ $('case-id').textContent=name==='inspect'?selected.id:name==='compat'?'RELEASE DIFF':'COLLECTION RUN';$('case-title').textContent=name==='inspect'?selected.title:name==='compat'?'Release compatibility':'Collection results'
+ if(name==='compat')compare()
+ if(name==='suite')suite()
+}
+const pill=(text,good)=>el('span',text,'status-pill '+(good?'good':'bad'))
+function selectCase(f){
+ selected=f;view('inspect');$('case-id').textContent=f.id;$('case-title').textContent=f.title
+ $('method').value=f.exchange.method;$('route').value=f.exchange.path;$('status').value=f.exchange.status
+ $('request').value=Object.hasOwn(f.exchange,'request')?json(f.exchange.request):'';$('response').value=json(f.exchange.response)
+ for(const b of $('cases').children)b.classList.toggle('active',b.dataset.id===f.id)
+ run()
+}
+for(const f of fixtures){const b=el('button','','case');b.dataset.id=f.id;b.append(el('span',f.exchange.method,'method '+(f.exchange.method==='GET'?'get':'')),el('span',f.title),el('i','','mark '+(f.expected?'pass':'')));b.addEventListener('click',()=>selectCase(f));$('cases').append(b)}
+function issueRow(e){const row=el('div','','issue'),info=el('div');row.append(el('strong',e.phase??e.severity,e.severity==='compatible'?'good':''));info.append(el('code',e.pointer+(e.code?' · '+e.code:'')),el('p',e.message));row.append(info);return row}
+function save(data){report=data;$('export').disabled=false}
+function run(){
+ try{
+  const exchange={method:$('method').value,path:$('route').value,status:Number($('status').value),response:JSON.parse($('response').value)}
+  if($('request').value.trim())exchange.request=JSON.parse($('request').value)
+  const res=inspect(v1,exchange);$('verdict').textContent=res.pass?'Contract satisfied':'Contract violation'
+  const b=$('verdict-badge');b.className='status-pill '+(res.pass?'good':'bad');b.textContent=res.pass?'PASS':'REJECT'
+  const same=['method','path','status','request','response'].every(k=>JSON.stringify(exchange[k])===JSON.stringify(selected.exchange[k]))
+  $('verdict-summary').textContent=res.pass?'All supported constraints satisfied.':'Found '+res.issues.length+' issue(s). Review each JSON Pointer.'
+  if(same)$('verdict-summary').textContent+=' Fixture expected '+(selected.expected?'pass':'rejection')+'.'
+  $('issue-list').replaceChildren(...(res.issues.length?res.issues.map(issueRow):[el('div','✓ Matched operation and response status; supported schemas validated.','empty')]))
+  save({kind:'exchange',contract:v1.name,exchange,result:res})
+ }catch(e){$('verdict').textContent='Invalid JSON';$('verdict-badge').className='status-pill bad';$('verdict-badge').textContent='PARSE ERROR';$('verdict-summary').textContent=e.message;$('issue-list').replaceChildren();report=null;$('export').disabled=true}
+}
+function compare(){
+ try{
+ const result=diffContracts(JSON.parse($('old-contract').value),JSON.parse($('new-contract').value))
+ const card=$('changes'),n=result.changes.filter(e=>e.severity==='breaking').length,top=el('div','','assessment-head');top.append(el('h2',result.valid?n+' breaking change(s)':'Invalid contract'),pill(result.valid?(n?'BREAKING':'NO BREAKING FINDINGS'):'INVALID',result.valid&&!n));card.replaceChildren(top,el('p','Directional, conservative checks; no complete JSON Schema subsumption or behavior inference.'))
+ for(const ch of result.valid?result.changes:result.issues)card.append(issueRow({...ch,phase:ch.severity??'schema'}))
+ if(result.valid&&!result.changes.length)card.append(el('div','No changes reported in the supported subset.','empty'))
+ save({kind:'compatibility',result})
+ }catch(e){$('changes').replaceChildren(el('h2','Invalid JSON'),el('p',e.message));report=null;$('export').disabled=true}
+}
+function suite(){
+ const res=runSuite(v1,fixtures),match=res.filter(r=>r.consistent).length
+ $('suite-summary').replaceChildren(...[[res.length,'Fixtures'],[match,'Expectations met'],[res.filter(r=>!r.pass).length,'Rejected exchanges']].map(([n,s])=>{const c=el('div',s,'metric');c.append(el('strong',String(n)));return c}))
+ $('suite-table').replaceChildren(...res.map(r=>{const tr=el('tr');for(const s of [r.id+' · '+r.title,r.expected?'Pass':'Reject',r.pass?'Pass':'Reject'])tr.append(el('td',s));const verdict=el('td');verdict.append(pill(r.consistent?'MET':'REGRESSION',r.consistent));tr.append(verdict);const td=el('td'),b=el('button','Inspect','textbutton');b.addEventListener('click',()=>selectCase(fixtures.find(f=>f.id===r.id)));td.append(b);tr.append(td);return tr}))
+ save({kind:'suite',contract:v1.name,results:res})
+}
+$('schema').textContent=json(v1);$('old-contract').value=json(v1);$('new-contract').value=json(v2)
+$('run').addEventListener('click',run);$('diff-run').addEventListener('click',compare);$('suite-run').addEventListener('click',()=>view('suite'));$('suite-again').addEventListener('click',suite)
+for(const n of ['inspect','compat','suite'])$(n+'-tab').addEventListener('click',()=>{view(n);if(n==='inspect')run()})
+for(const id of ['method','route','status','request','response','old-contract','new-contract'])$(id).addEventListener('input',()=>{report=null;$('export').disabled=true})
+$('reset').addEventListener('click',()=>{$('old-contract').value=json(v1);$('new-contract').value=json(v2);selectCase(fixtures[0])})
+$('export').addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([json(report)],{type:'application/json'}));const a=el('a');a.href=url;a.download='contractforge-report.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)})
+selectCase(fixtures[0])

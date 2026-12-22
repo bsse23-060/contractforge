@@ -1,0 +1,166 @@
+{
+  "name": "Warehouse reservations · candidate v2",
+  "operations": [
+    {
+      "method": "POST",
+      "path": "/reservations",
+      "request": {
+        "type": "object",
+        "required": [
+          "sku",
+          "quantity",
+          "warehouse"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sku": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 12
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "warehouse": {
+            "type": "string",
+            "enum": [
+              "north",
+              "south"
+            ]
+          }
+        }
+      },
+      "responses": {
+        "201": {
+          "type": "object",
+          "required": [
+            "id",
+            "quantity",
+            "state"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sku": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 12
+            },
+            "quantity": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "reserved",
+                "shipped",
+                "pending"
+              ]
+            }
+          }
+        },
+        "400": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "INVALID_QUANTITY",
+                "NOT_FOUND"
+              ]
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "409": {
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/reservations",
+      "responses": {
+        "200": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "quantity",
+              "state"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "sku": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 12
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "reserved",
+                  "shipped",
+                  "pending"
+                ]
+              }
+            }
+          },
+          "maxItems": 100
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}
