@@ -5,7 +5,7 @@ const path=(p,k)=>p+'/'+String(k).replaceAll('~','~0').replaceAll('/','~1')
 const types=['object','array','string','number','integer','boolean','null']
 const matches=(v,t)=>t==='null'?v===null:t==='array'?Array.isArray(v):t==='object'?plain(v):t==='integer'?Number.isInteger(v):t==='number'?typeof v==='number'&&Number.isFinite(v):typeof v===t
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
-const problem=(pointer,code,message)=>({pointer:pointer||'/',code,message})
+const problem=(pointer,code,message)=>({pointer,code,message})
 const numeric=['minimum','maximum'],lengths=['minLength','maxLength','minItems','maxItems']
 const supported=new Set(['type','properties','required','additionalProperties','items','enum',...numeric,...lengths])
 export function schemaIssues(schema,p='/schema',depth=0){

@@ -14,11 +14,11 @@ function selectCase(f,contract=v1){
  selected=f;activeContract=contract;$('inspect-contract').textContent=' / '+contract.name;$('schema').textContent=json(contract);view('inspect');$('case-id').textContent=f.id;$('case-title').textContent=f.title
  $('method').value=f.exchange.method;$('route').value=f.exchange.path;$('status').value=f.exchange.status
  $('request').value=Object.hasOwn(f.exchange,'request')?json(f.exchange.request):'';$('response').value=json(f.exchange.response)
- for(const b of $('cases').children)b.classList.toggle('active',b.dataset.id===f.id)
+ for(const b of $('cases').children){const active=b.dataset.id===f.id;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))}
  run()
 }
 for(const f of fixtures){const b=el('button','','case');b.dataset.id=f.id;b.append(el('span',f.exchange.method,'method '+(f.exchange.method==='GET'?'get':'')),el('span',f.title),el('i','','mark '+(f.expected?'pass':'')));b.addEventListener('click',()=>selectCase(f));$('cases').append(b)}
-function issueRow(e){const row=el('div','','issue'),info=el('div');row.append(el('strong',e.phase??e.severity,e.severity==='compatible'?'good':''));info.append(el('code',e.pointer+(e.code?' · '+e.code:'')),el('p',e.message));row.append(info);return row}
+function issueRow(e){const row=el('div','','issue'),info=el('div');row.append(el('strong',e.phase??e.severity,e.severity==='compatible'?'good':''));info.append(el('code',(e.pointer===''?'(root)':e.pointer)+(e.code?' · '+e.code:'')),el('p',e.message));row.append(info);return row}
 function save(data){report=data;$('export').disabled=false}
 function run(){
  try{
@@ -59,7 +59,15 @@ function suite(){
 $('schema').textContent=json(v1);$('old-contract').value=json(v1);$('new-contract').value=json(v2)
 $('run').addEventListener('click',run);$('diff-run').addEventListener('click',compare);$('suite-run').addEventListener('click',()=>view('suite'));$('suite-again').addEventListener('click',suite);$('suite-contract').addEventListener('change',suite)
 for(const n of ['inspect','compat','suite'])$(n+'-tab').addEventListener('click',()=>{view(n);if(n==='inspect')run()})
-for(const id of ['method','route','status','request','response','old-contract','new-contract'])$(id).addEventListener('input',()=>{report=null;$('export').disabled=true})
+for(const id of ['method','route','status','request','response','old-contract','new-contract'])$(id).addEventListener('input',()=>{
+ report=null;$('export').disabled=true
+ if(['old-contract','new-contract'].includes(id)){
+  $('changes').replaceChildren(el('h2','Unvalidated contract edits'),el('p','Compare contracts to refresh the evidence.'))
+ }else{
+  $('verdict').textContent='Unvalidated exchange edits';$('verdict-badge').className='status-pill';$('verdict-badge').textContent='NOT RUN'
+  $('verdict-summary').textContent='Validate the edited exchange before drawing a conclusion or exporting evidence.';$('issue-list').replaceChildren()
+ }
+})
 $('reset').addEventListener('click',()=>{$('suite-contract').value='baseline';$('old-contract').value=json(v1);$('new-contract').value=json(v2);selectCase(fixtures[0])})
 $('export').addEventListener('click',()=>{if(!report)return;const url=URL.createObjectURL(new Blob([json(report)],{type:'application/json'}));const a=el('a');a.href=url;a.download='contractforge-report.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)})
 selectCase(fixtures[0])

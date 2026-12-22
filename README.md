@@ -23,7 +23,7 @@ A browser-first software quality engineering lab, inspired by API-client workflo
 
 | Verification | Result |
 |---|---|
-| Engine unit tests | **23/23 passed** |
+| Engine unit tests | **24/24 passed** |
 | Chromium browser workflow | **Passed** (selection, editing, parse error, compatibility, suite, export, mobile, no external requests) |
 | Synthetic regression collection | **12/12 expectations met** · 4 valid exchanges, 8 rejected exchanges |
 | Candidate regression run | **3 regressions** against original expectations: CF-01, CF-02, CF-08 |
@@ -93,3 +93,6 @@ flowchart LR
 **Limitations:** not a production grader, fuzzing service, vulnerability scanner or API gateway. Browser inputs are processed locally and report exports include the entered data; use synthetic/non-sensitive data. Consider formal schema subsumption, HTTP media types, independent contract testing frameworks and property-based testing before relying on this as a release gate.
 
 Technical background: [Understanding JSON Schema](https://json-schema.org/understanding-json-schema/) and [OpenAPI specification](https://spec.openapis.org/oas/latest.html). This is an original implementation of a deliberately small subset, not reuse of either implementation. Initial project and fixtures created with AI assistance; all reported counts derive from executed scripts.
+
+### Read the evidence correctly
+The walkthrough in the live app explains the workflow in three steps. Editing any JSON immediately marks the visible result unvalidated and prevents exporting stale evidence. For validation errors, JSON Pointers follow [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901.html): the empty string identifies the entire value (displayed as (root)), while / identifies a member whose name is empty. Compatibility findings use descriptive operation/schema locations, not literal pointers into the original document.

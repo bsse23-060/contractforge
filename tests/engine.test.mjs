@@ -62,3 +62,8 @@ test('CLI separates invalid input from regression exit codes',()=>{
   assert.equal(cli('diff',good,bad),2)
  }finally{rmSync(dir,{recursive:true,force:true})}
 })
+
+test('an RFC 6901 root pointer is distinct from an empty property name',()=>{
+ assert.equal(validate(false,{type:'integer'})[0].pointer,'')
+ assert.equal(validate({'':false},{type:'object',properties:{'':{type:'integer'}}})[0].pointer,'/')
+})

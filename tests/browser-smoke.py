@@ -21,6 +21,8 @@ try:
         assert '/id · type' in page.locator('#issue-list').inner_text()
         if os.environ.get('CAPTURE')=='1':page.screenshot(path=str(root/'docs/inspector.png'),full_page=True)
         page.locator('#response').fill('{invalid')
+        assert page.locator('#verdict').inner_text()=='Unvalidated exchange edits'
+        assert page.locator('#export').is_disabled()
         page.get_by_role('button',name='Validate exchange').click()
         assert page.locator('#verdict').inner_text()=='Invalid JSON'
         page.get_by_role('button',name='Reset fixtures').click()
@@ -46,6 +48,8 @@ try:
         assert '/warehouse' in page.locator('#issue-list').inner_text()
         page.get_by_role('button',name='Compatibility diff').click()
         page.locator('#new-contract').fill('{}')
+        assert page.locator('#changes h2').inner_text()=='Unvalidated contract edits'
+        assert page.locator('#export').is_disabled()
         page.get_by_role('button',name='Run collection').click()
         assert 'Configuration error:' in page.locator('#suite-context').inner_text()
         assert page.locator('#export').is_disabled()
