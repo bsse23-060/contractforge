@@ -1,4 +1,4 @@
-import {inspect,runSuite,diffContracts} from './src/engine.mjs'
+import {inspect,runSuite,diffContracts,parseInputJSON} from './src/engine.mjs'
 import {v1,v2,fixtures} from './src/fixtures.mjs'
 const $=id=>document.getElementById(id),el=(tag,text='',className='')=>{const n=document.createElement(tag);n.textContent=text;if(className)n.className=className;return n},json=x=>JSON.stringify(x,null,2)
 let selected=fixtures[0],report=null,activeContract=v1
@@ -22,8 +22,8 @@ function issueRow(e){const row=el('div','','issue'),info=el('div');row.append(el
 function save(data){report=data;$('export').disabled=false}
 function run(){
  try{
-  const exchange={method:$('method').value,path:$('route').value,status:Number($('status').value),response:JSON.parse($('response').value)}
-  if($('request').value.trim())exchange.request=JSON.parse($('request').value)
+  const exchange={method:$('method').value,path:$('route').value,status:Number($('status').value),response:parseInputJSON($('response').value)}
+  if($('request').value.trim())exchange.request=parseInputJSON($('request').value)
   const res=inspect(activeContract,exchange);$('verdict').textContent=res.pass?'Contract satisfied':'Contract violation'
   const b=$('verdict-badge');b.className='status-pill '+(res.pass?'good':'bad');b.textContent=res.pass?'PASS':'REJECT'
   const same=['method','path','status','request','response'].every(k=>JSON.stringify(exchange[k])===JSON.stringify(selected.exchange[k]))
@@ -35,7 +35,7 @@ function run(){
 }
 function compare(){
  try{
- const baseline=JSON.parse($('old-contract').value),candidate=JSON.parse($('new-contract').value),result=diffContracts(baseline,candidate)
+ const baseline=parseInputJSON($('old-contract').value),candidate=parseInputJSON($('new-contract').value),result=diffContracts(baseline,candidate)
  const card=$('changes'),n=result.changes.filter(e=>e.severity==='breaking').length,top=el('div','','assessment-head');top.append(el('h2',result.valid?n+' breaking change(s)':'Invalid contract'),pill(result.valid?(n?'BREAKING':'NO BREAKING FINDINGS'):'INVALID',result.valid&&!n));card.replaceChildren(top,el('p','Directional, conservative checks; no complete JSON Schema subsumption or behavior inference.'))
  for(const ch of result.valid?result.changes:result.issues)card.append(issueRow({...ch,phase:ch.severity??ch.document??'schema'}))
  if(result.valid&&!result.changes.length)card.append(el('div','No changes reported in the supported subset.','empty'))
@@ -45,7 +45,7 @@ function compare(){
 function suite(){
  let contract,res
  try{
-  contract=$('suite-contract').value==='candidate'?JSON.parse($('new-contract').value):v1
+  contract=$('suite-contract').value==='candidate'?parseInputJSON($('new-contract').value):v1
   res=runSuite(contract,fixtures)
  }catch(e){
   $('suite-context').textContent='Configuration error: '+e.message;$('suite-summary').replaceChildren();$('suite-table').replaceChildren();report=null;$('export').disabled=true;return

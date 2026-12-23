@@ -4,7 +4,7 @@ import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
-import {schemaIssues,validate,contractIssues,inspect,diffContracts,runSuite,fixtureIssues} from '../src/engine.mjs'
+import {schemaIssues,validate,contractIssues,inspect,diffContracts,runSuite,fixtureIssues,parseInputJSON} from '../src/engine.mjs'
 import {v1,v2,fixtures} from '../src/fixtures.mjs'
 test('every deterministic expectation is met',()=>{const results=runSuite(v1,fixtures);assert.equal(results.length,12);assert.equal(results.filter(r=>r.consistent).length,12);assert.equal(results.filter(r=>r.pass).length,4)})
 test('strict integer and numeric inclusivity',()=>{const s={type:'integer',minimum:1,maximum:100};assert.deepEqual(validate(1,s),[]);assert.deepEqual(validate(100,s),[]);assert.equal(validate(0,s)[0].code,'minimum');assert.equal(validate(101,s)[0].code,'maximum');assert.equal(validate(2.5,s)[0].code,'type');assert.equal(validate('2',s)[0].code,'type')})
@@ -66,4 +66,9 @@ test('CLI separates invalid input from regression exit codes',()=>{
 test('an RFC 6901 root pointer is distinct from an empty property name',()=>{
  assert.equal(validate(false,{type:'integer'})[0].pointer,'')
  assert.equal(validate({'':false},{type:'object',properties:{'':{type:'integer'}}})[0].pointer,'/')
+})
+
+test('bounded input rejects overflow numbers and excessive nesting before evidence is lost',()=>{
+ for(const raw of ['1e400','-1e400','9007199254740993','{"extra":1e400}','['.repeat(66)+'0'+']'.repeat(66),'"'+'a'.repeat(524288)+'"','['+'0,'.repeat(100000)+'0]'])assert.throws(()=>parseInputJSON(raw))
+ assert.deepEqual(parseInputJSON('{"x":1.25,"y":9007199254740991}'),{x:1.25,y:Number.MAX_SAFE_INTEGER})
 })

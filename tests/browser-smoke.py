@@ -25,6 +25,10 @@ try:
         assert page.locator('#export').is_disabled()
         page.get_by_role('button',name='Validate exchange').click()
         assert page.locator('#verdict').inner_text()=='Invalid JSON'
+        page.locator('#response').fill('{"x":1e400}')
+        page.get_by_role('button',name='Validate exchange').click()
+        assert 'non-finite' in page.locator('#verdict-summary').inner_text()
+        assert page.locator('#export').is_disabled()
         page.get_by_role('button',name='Reset fixtures').click()
         page.get_by_role('button',name='Compatibility diff').click()
         assert page.locator('#changes h2').inner_text()=='7 breaking change(s)'

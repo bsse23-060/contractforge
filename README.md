@@ -23,7 +23,7 @@ A browser-first software quality engineering lab, inspired by API-client workflo
 
 | Verification | Result |
 |---|---|
-| Engine unit tests | **24/24 passed** |
+| Engine unit tests | **25/25 passed** |
 | Chromium browser workflow | **Passed** (selection, editing, parse error, compatibility, suite, export, mobile, no external requests) |
 | Synthetic regression collection | **12/12 expectations met** · 4 valid exchanges, 8 rejected exchanges |
 | Candidate regression run | **3 regressions** against original expectations: CF-01, CF-02, CF-08 |
@@ -96,3 +96,5 @@ Technical background: [Understanding JSON Schema](https://json-schema.org/unders
 
 ### Read the evidence correctly
 The walkthrough in the live app explains the workflow in three steps. Editing any JSON immediately marks the visible result unvalidated and prevents exporting stale evidence. For validation errors, JSON Pointers follow [RFC 6901](https://www.rfc-editor.org/rfc/rfc6901.html): the empty string identifies the entire value (displayed as (root)), while / identifies a member whose name is empty. Compatibility findings use descriptive operation/schema locations, not literal pointers into the original document.
+
+QA boundary: edited JSON and CLI input are bounded to 524,288 UTF-16 code units, 64 nesting levels and 100,000 values; CLI also checks regular-file size before reading. Non-finite and unsafe integer-valued JavaScript numbers are rejected rather than silently changing during report serialization. Number arithmetic remains IEEE-754 floating point, not arbitrary-precision decimal. See [MDN number representation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Numbers_and_strings).

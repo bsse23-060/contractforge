@@ -6,6 +6,19 @@ const types=['object','array','string','number','integer','boolean','null']
 const matches=(v,t)=>t==='null'?v===null:t==='array'?Array.isArray(v):t==='object'?plain(v):t==='integer'?Number.isInteger(v):t==='number'?typeof v==='number'&&Number.isFinite(v):typeof v===t
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 const problem=(pointer,code,message)=>({pointer,code,message})
+export const MAX_JSON_LENGTH=512*1024
+/** Parse bounded JSON for browser and CLI evidence; numbers must round-trip as safe JS values. */
+export function parseInputJSON(text){
+ if(typeof text!=='string'||text.length>MAX_JSON_LENGTH)throw Error('JSON input must be at most 524,288 UTF-16 code units.')
+ const value=JSON.parse(text),stack=[[value,0]];let count=0
+ while(stack.length){
+  const [v,d]=stack.pop()
+  if(++count>100000||d>64)throw Error('JSON input exceeds nesting or value-count limits.')
+  if(typeof v==='number'&&(!Number.isFinite(v)||(Number.isInteger(v)&&!Number.isSafeInteger(v))))throw Error('JSON contains a non-finite or unsafe integer-valued number.')
+  if(v!==null&&typeof v==='object')for(const x of Object.values(v))stack.push([x,d+1])
+ }
+ return value
+}
 const numeric=['minimum','maximum'],lengths=['minLength','maxLength','minItems','maxItems']
 const supported=new Set(['type','properties','required','additionalProperties','items','enum',...numeric,...lengths])
 export function schemaIssues(schema,p='/schema',depth=0){

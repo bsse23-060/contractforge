@@ -1,7 +1,7 @@
 import fs from 'node:fs'
-import {inspect,runSuite,diffContracts,contractIssues} from '../src/engine.mjs'
+import {inspect,runSuite,diffContracts,contractIssues,parseInputJSON} from '../src/engine.mjs'
 import {v1,v2,fixtures} from '../src/fixtures.mjs'
-const [cmd,...args]=process.argv.slice(2),read=(file)=>JSON.parse(fs.readFileSync(file,'utf8'))
+const [cmd,...args]=process.argv.slice(2),read=(file)=>{const st=fs.statSync(file);if(!st.isFile()||st.size>2*1024*1024)throw Error('Input must be a regular file at most 2 MiB');return parseInputJSON(fs.readFileSync(file,'utf8'))}
 try{
  let result,exit=0
  if(cmd==='demo'){result=runSuite(v1,fixtures);exit=result.some(x=>!x.consistent)?1:0}
