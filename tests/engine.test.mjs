@@ -72,3 +72,8 @@ test('bounded input rejects overflow numbers and excessive nesting before eviden
  for(const raw of ['1e400','-1e400','9007199254740993','{"extra":1e400}','['.repeat(66)+'0'+']'.repeat(66),'"'+'a'.repeat(524288)+'"','['+'0,'.repeat(100000)+'0]'])assert.throws(()=>parseInputJSON(raw))
  assert.deepEqual(parseInputJSON('{"x":1.25,"y":9007199254740991}'),{x:1.25,y:Number.MAX_SAFE_INTEGER})
 })
+
+test('duplicate object members are rejected at every depth, including escaped equivalent keys',()=>{
+ for(const raw of ['{"id":1,"id":2}','{"outer":[{"a":1,"\u0061":2}]}','{"__proto__":1,"__proto__":2}'])assert.throws(()=>parseInputJSON(raw),/duplicate object member/)
+ assert.deepEqual(parseInputJSON('{"a":{"id":1},"b":{"id":2},"id":3,"text":"{\\"id\\":9}"}'),{a:{id:1},b:{id:2},id:3,text:'{"id":9}'})
+})

@@ -10,7 +10,23 @@ export const MAX_JSON_LENGTH=512*1024
 /** Parse bounded JSON for browser and CLI evidence; numbers must round-trip as safe JS values. */
 export function parseInputJSON(text){
  if(typeof text!=='string'||text.length>MAX_JSON_LENGTH)throw Error('JSON input must be at most 524,288 UTF-16 code units.')
- const value=JSON.parse(text),stack=[[value,0]];let count=0
+ const value=JSON.parse(text)
+ // JSON.parse uses the final occurrence of a duplicate member. Refuse ambiguous
+ // evidence (including escaped spellings of the same key) before validating it.
+ const containers=[];let previous=''
+ for(const match of text.matchAll(/"(?:\\[\s\S]|[^"\\])*"|[{}\[\],:]|[^ \t\r\n{}\[\],:"]+/g)){
+  const token=match[0],parent=containers.at(-1)
+  if(token[0]==='"'&&parent instanceof Set&&(previous==='{'||previous===',')){
+   const key=JSON.parse(token)
+   if(parent.has(key))throw Error('JSON contains a duplicate object member: '+JSON.stringify(key))
+   parent.add(key)
+  }else if(token==='{')containers.push(new Set())
+  else if(token==='[')containers.push(null)
+  else if(token==='}'||token===']')containers.pop()
+  if(containers.length>65)throw Error('JSON input exceeds nesting limits.')
+  previous=token
+ }
+ const stack=[[value,0]];let count=0
  while(stack.length){
   const [v,d]=stack.pop()
   if(++count>100000||d>64)throw Error('JSON input exceeds nesting or value-count limits.')

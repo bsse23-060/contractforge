@@ -29,6 +29,10 @@ try:
         page.get_by_role('button',name='Validate exchange').click()
         assert 'non-finite' in page.locator('#verdict-summary').inner_text()
         assert page.locator('#export').is_disabled()
+        page.locator('#response').fill('{"id":1,"id":2}')
+        page.get_by_role('button',name='Validate exchange').click()
+        assert 'duplicate object member' in page.locator('#verdict-summary').inner_text()
+        assert page.locator('#export').is_disabled()
         page.get_by_role('button',name='Reset fixtures').click()
         page.get_by_role('button',name='Compatibility diff').click()
         assert page.locator('#changes h2').inner_text()=='7 breaking change(s)'
