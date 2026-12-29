@@ -67,6 +67,36 @@ try:
         assert page.locator('#export').is_disabled()
         page.get_by_role('button',name='Reset fixtures').click()
         assert page.locator('#verdict').inner_text()=='Contract satisfied'
+        # Inspect arbitrary contracts and preserve user-entered evidence; no HTTP execution.
+        page.get_by_role('button',name='Compatibility diff').click()
+        arbitrary={'name':'Public GitHub repo metadata subset','operations':[{'method':'GET','path':'/repos/bsse23-060/contractforge','responses':{'200':{'type':'object','properties':{'id':{'type':'integer'},'full_name':{'type':'string'},'private':{'type':'boolean'}},'required':['id','full_name','private']}}}]}
+        page.locator('#old-contract').fill(json.dumps(arbitrary))
+        page.get_by_role('button',name='Inspect edited baseline').click()
+        assert 'Public GitHub repo metadata subset' in page.locator('#inspect-contract').inner_text()
+        page.locator('#method').select_option('GET')
+        page.locator('#route').fill('/repos/bsse23-060/contractforge')
+        page.locator('#request').fill('')
+        page.locator('#status').fill('200')
+        page.locator('#response').fill('{"id":1507687374,"full_name":"bsse23-060/contractforge","private":false,"default_branch":"main","stargazers_count":0}')
+        page.get_by_role('button',name='Validate exchange').click()
+        assert page.locator('#verdict').inner_text()=='Contract satisfied'
+        assert 'Fixture expected' not in page.locator('#verdict-summary').inner_text()
+        page.get_by_role('button',name='Compatibility diff').click()
+        arbitrary['name']='Candidate requiring tag'
+        arbitrary['operations'][0]['responses']['200']['properties']['tag']={'type':'string'}
+        arbitrary['operations'][0]['responses']['200']['required'].append('tag')
+        page.locator('#new-contract').fill(json.dumps(arbitrary))
+        page.get_by_role('button',name='Inspect edited candidate').click()
+        assert page.locator('#verdict').inner_text()=='Contract violation'
+        assert '/tag · required' in page.locator('#issue-list').inner_text()
+        assert page.locator('#route').input_value()=='/repos/bsse23-060/contractforge'
+        page.get_by_role('button',name='Compatibility diff').click()
+        page.locator('#new-contract').fill('{}')
+        page.get_by_role('button',name='Inspect edited candidate').click()
+        assert page.locator('#changes h2').inner_text()=='Cannot inspect candidate'
+        assert page.locator('#export').is_disabled()
+        page.get_by_role('button',name='Reset fixtures').click()
+        assert page.locator('#verdict').inner_text()=='Contract satisfied'
         assert not errors,errors
         assert not external,external
         mobile=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)

@@ -1,4 +1,4 @@
-import {inspect,runSuite,diffContracts,parseInputJSON} from './src/engine.mjs'
+import {inspect,runSuite,diffContracts,parseInputJSON,contractIssues} from './src/engine.mjs'
 import {v1,v2,fixtures} from './src/fixtures.mjs'
 const $=id=>document.getElementById(id),el=(tag,text='',className='')=>{const n=document.createElement(tag);n.textContent=text;if(className)n.className=className;return n},json=x=>JSON.stringify(x,null,2)
 let selected=fixtures[0],report=null,activeContract=v1
@@ -26,7 +26,7 @@ function run(){
   if($('request').value.trim())exchange.request=parseInputJSON($('request').value)
   const res=inspect(activeContract,exchange);$('verdict').textContent=res.pass?'Contract satisfied':'Contract violation'
   const b=$('verdict-badge');b.className='status-pill '+(res.pass?'good':'bad');b.textContent=res.pass?'PASS':'REJECT'
-  const same=['method','path','status','request','response'].every(k=>JSON.stringify(exchange[k])===JSON.stringify(selected.exchange[k]))
+  const same=selected.exchange!==null&&['method','path','status','request','response'].every(k=>JSON.stringify(exchange[k])===JSON.stringify(selected.exchange[k]))
   $('verdict-summary').textContent=res.pass?'All supported constraints satisfied.':'Found '+res.issues.length+' issue(s). Review each JSON Pointer.'
   if(same)$('verdict-summary').textContent+=' Fixture expected '+(selected.expected?'pass':'rejection')+'.'
   $('issue-list').replaceChildren(...(res.issues.length?res.issues.map(issueRow):[el('div','✓ Matched operation and response status; supported schemas validated.','empty')]))
@@ -41,6 +41,17 @@ function compare(){
  if(result.valid&&!result.changes.length)card.append(el('div','No changes reported in the supported subset.','empty'))
  save({kind:'compatibility',baseline,candidate,result})
  }catch(e){$('changes').replaceChildren(el('h2','Invalid JSON'),el('p',e.message));report=null;$('export').disabled=true}
+}
+function openCustomContract(source){
+ try{
+  const contract=parseInputJSON($(source==='baseline'?'old-contract':'new-contract').value),issues=contractIssues(contract)
+  if(issues.length)throw Error(issues.map(e=>e.pointer+' '+e.message).join('; '))
+  // Keep the edited exchange, but detach its fixture label: this is a custom contract.
+  selected={id:'CUSTOM',title:'Inspect edited '+source,exchange:null};activeContract=contract
+  $('inspect-contract').textContent=' / '+contract.name;$('schema').textContent=json(contract)
+  for(const b of $('cases').children){b.classList.toggle('active',false);b.setAttribute('aria-pressed','false')}
+  view('inspect');run()
+ }catch(e){$('changes').replaceChildren(el('h2','Cannot inspect '+source),el('p',e.message));report=null;$('export').disabled=true}
 }
 function suite(){
  let contract,res
@@ -57,6 +68,7 @@ function suite(){
  save({kind:'suite',contract:contract.name,source:$('suite-contract').value,contractDocument:contract,fixtures,results:res})
 }
 $('schema').textContent=json(v1);$('old-contract').value=json(v1);$('new-contract').value=json(v2)
+$('inspect-baseline').addEventListener('click',()=>openCustomContract('baseline'));$('inspect-candidate').addEventListener('click',()=>openCustomContract('candidate'));
 $('run').addEventListener('click',run);$('diff-run').addEventListener('click',compare);$('suite-run').addEventListener('click',()=>view('suite'));$('suite-again').addEventListener('click',suite);$('suite-contract').addEventListener('change',suite)
 for(const n of ['inspect','compat','suite'])$(n+'-tab').addEventListener('click',()=>{view(n);if(n==='inspect')run()})
 for(const id of ['method','route','status','request','response','old-contract','new-contract'])$(id).addEventListener('input',()=>{

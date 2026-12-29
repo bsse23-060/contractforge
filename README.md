@@ -12,7 +12,7 @@ A browser-first software quality engineering lab, inspired by API-client workflo
 
 ## What it does
 
-- **Exchange inspector:** select a deterministic warehouse reservation fixture or edit the method, path, request body, response status and body. Check it against the v1 contract.
+- **Exchange inspector:** select a deterministic warehouse reservation fixture or edit the method, path, request body, response status and body. Check it against the v1 contract, or paste a custom contract into either editor in Compatibility diff and choose **Inspect edited baseline** or **Inspect edited candidate**. This keeps the exchange fields editable and uses the exact chosen contract; fixture selection restores the original baseline.
 - **Evidence:** failures include phase (routing/request/response/contract), JSON Pointer, constraint code, and readable explanation.
 - **Baseline/candidate regression tests:** select the edited candidate in Collection results to test the original expectations against a proposed release; click Inspect to validate against the exact tested version.  compare expected and actual pass/reject results; a rejected bad exchange is a *successful regression expectation*, not a failed suite test.
 - **Compatibility check:** compare two editable contract documents, directionally checking old-valid requests against new acceptance and new-valid responses against old expectations.
