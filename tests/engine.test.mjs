@@ -77,3 +77,7 @@ test('duplicate object members are rejected at every depth, including escaped eq
  for(const raw of ['{"id":1,"id":2}','{"outer":[{"a":1,"\u0061":2}]}','{"__proto__":1,"__proto__":2}'])assert.throws(()=>parseInputJSON(raw),/duplicate object member/)
  assert.deepEqual(parseInputJSON('{"a":{"id":1},"b":{"id":2},"id":3,"text":"{\\"id\\":9}"}'),{a:{id:1},b:{id:2},id:3,text:'{"id":9}'})
 })
+test('JSON evidence rejects a noninteger token that becomes an integer through rounding or underflow',()=>{
+ for(const input of ['1.0000000000000001','0.99999999999999999','1e-400','-1e-400','9007199254740990.9','{"count":2.00000000000000001}'])assert.throws(()=>parseInputJSON(input),/rounded to an integer/);
+ assert.deepEqual(parseInputJSON('[1.0,100e-2,0e-400,1.01,1e-320]'),[1,1,0,1.01,1e-320]);
+});

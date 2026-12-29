@@ -24,6 +24,18 @@ export function parseInputJSON(text){
   else if(token==='[')containers.push(null)
   else if(token==='}'||token===']')containers.pop()
   if(containers.length>65)throw Error('JSON input exceeds nesting limits.')
+  // Preserve integer-boundary evidence: IEEE-754 can turn a nonzero fraction
+  // into an integer (including zero through underflow). Do not validate that
+  // rounded value as if it were the supplied payload.
+  if(/^-?\d/.test(token)){
+   const n=Number(token)
+   if(Number.isFinite(n)&&Number.isInteger(n)){
+    const [mantissa,exponent='0']=token.replace(/^-/,'').toLowerCase().split('e')
+    const [whole,fraction='']=mantissa.split('.'),digits=whole+fraction
+    const needed=fraction.length-Number(exponent),trailing=digits.length-digits.replace(/0+$/,'').length
+    if(/[1-9]/.test(digits)&&needed>trailing)throw Error('JSON contains a fractional number rounded to an integer by IEEE-754.')
+   }
+  }
   previous=token
  }
  const stack=[[value,0]];let count=0
