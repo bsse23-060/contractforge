@@ -97,6 +97,49 @@ try:
         assert page.locator('#export').is_disabled()
         page.get_by_role('button',name='Reset fixtures').click()
         assert page.locator('#verdict').inner_text()=='Contract satisfied'
+        # Replay the demonstration collection; filtered view must not prune exported evidence.
+        page.get_by_role('button',name='Release replay',exact=True).click()
+        page.get_by_role('button',name='Replay both versions').click()
+        assert '3 new regression(s)' in page.locator('#replay-status').inner_text()
+        page.get_by_label('Only changed verdicts').check()
+        assert page.locator('#replay-table tbody tr').count()==3
+        page.get_by_role('button',name='View evidence for CF-01',exact=True).click()
+        assert 'Candidate: Reject' in page.locator('#replay-evidence').inner_text()
+        assert '/warehouse' in page.locator('#replay-evidence').inner_text()
+        with page.expect_download() as download:page.get_by_role('button',name='Export report').click()
+        replay_report=json.loads(pathlib.Path(download.value.path()).read_text())
+        assert replay_report['kind']=='release-replay' and len(replay_report['results'])==12
+        # Real public GitHub repository metadata subset, plus an intentional altered expectation.
+        route='/repos/bsse23-060/contractforge'
+        sample={'id':1507687374,'full_name':'bsse23-060/contractforge','default_branch':'main','private':False}
+        old={'name':'Public repo V1','operations':[{'method':'GET','path':route,'responses':{'200':{'type':'object','properties':{'id':{'type':'integer'}},'required':['id']}}}]}
+        new=json.loads(json.dumps(old));new['name']='Public repo V2'
+        newschema=new['operations'][0]['responses']['200']
+        newschema['properties']['tag']={'type':'string'};newschema['required'].append('tag')
+        exchange={'method':'GET','path':route,'status':200,'response':sample}
+        cases=[{'id':'observed','title':'Public metadata projection','expected':True,'exchange':exchange},
+               {'id':'bad','title':'Missing integer id','expected':False,'exchange':{**exchange,'response':{}}}]
+        page.get_by_role('button',name='Compatibility diff').click()
+        page.locator('#old-contract').fill(json.dumps(old));page.locator('#new-contract').fill(json.dumps(new))
+        page.get_by_role('button',name='Release replay',exact=True).click()
+        page.locator('#replay-input').fill(json.dumps(cases))
+        page.get_by_role('button',name='Replay both versions').click()
+        assert '1 new regression(s)' in page.locator('#replay-status').inner_text()
+        page.get_by_role('button',name='View evidence for observed').click()
+        assert '/tag · required' in page.locator('#replay-evidence').inner_text()
+        with page.expect_download() as download:page.get_by_role('button',name='Export report').click()
+        imported=json.loads(pathlib.Path(download.value.path()).read_text())
+        assert imported['fixtures']==cases and imported['baseline']==old and imported['candidate']==new
+        assert imported['results'][1]['outcome']=='Stable'
+        page.locator('#replay-input').fill('[]')
+        assert page.locator('#export').is_disabled() and page.locator('#replay-evidence').is_hidden()
+        page.get_by_role('button',name='Replay both versions').click()
+        assert 'could not run' in page.locator('#replay-status').inner_text()
+        assert page.locator('#export').is_disabled() and page.locator('#replay-table tbody tr').count()==0
+        page.get_by_role('button',name='Reset fixtures').click()
+        page.get_by_role('button',name='Release replay',exact=True).click()
+        page.get_by_role('button',name='Replay both versions').click()
+        assert page.locator('#replay-table tbody tr').count()==12
         assert not errors,errors
         assert not external,external
         mobile=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
@@ -104,6 +147,12 @@ try:
         assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert mobile.locator('#verdict').inner_text()=='Contract satisfied'
         if os.environ.get('CAPTURE')=='1':mobile.screenshot(path=str(root/'docs/mobile.png'),full_page=True)
+        mobile.get_by_role('button',name='Release replay',exact=True).click()
+        mobile.get_by_role('button',name='Replay both versions').click()
+        mobile.get_by_label('Only changed verdicts').check()
+        mobile.get_by_role('button',name='View evidence for CF-08',exact=True).click()
+        assert mobile.locator('#replay-evidence').is_visible()
+        assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth')
         browser.close()
     print('Browser smoke passed: fixture selection, violation pointer, malformed JSON, reset, compatibility diff, baseline/candidate suites, candidate drilldown, configuration rejection, JSON export, mobile width and no external requests.')
 finally:

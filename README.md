@@ -14,8 +14,9 @@ A browser-first software quality engineering lab, inspired by API-client workflo
 
 - **Exchange inspector:** select a deterministic warehouse reservation fixture or edit the method, path, request body, response status and body. Check it against the v1 contract, or paste a custom contract into either editor in Compatibility diff and choose **Inspect edited baseline** or **Inspect edited candidate**. This keeps the exchange fields editable and uses the exact chosen contract; fixture selection restores the original baseline.
 - **Evidence:** failures include phase (routing/request/response/contract), JSON Pointer, constraint code, and readable explanation.
-- **Baseline/candidate regression tests:** select the edited candidate in Collection results to test the original expectations against a proposed release; click Inspect to validate against the exact tested version.  compare expected and actual pass/reject results; a rejected bad exchange is a *successful regression expectation*, not a failed suite test.
+- **Baseline/candidate regression tests:** select the edited candidate in Collection results to test the original expectations against a proposed release; click Inspect to validate against the exact tested version. Compare expected and actual pass/reject results; a rejected bad exchange is a *successful regression expectation*, not a failed suite test.
 - **Compatibility check:** compare two editable contract documents, directionally checking old-valid requests against new acceptance and new-valid responses against old expectations.
+- **Release replay:** run your own labeled collection against both edited contracts, filter exchanges whose verdict changed, inspect both sets of validation issues and export the unfiltered evidence.
 - **Report export:** JSON evidence includes the complete contract document, local exchange and validation result, labelled fixtures with suite verdicts, or both sides of a compatibility diff. No report is transmitted to a server.
 - **CLI and CI:** use the exact browser engine from the CLI and automated tests.
 
@@ -23,7 +24,7 @@ A browser-first software quality engineering lab, inspired by API-client workflo
 
 | Verification | Result |
 |---|---|
-| Engine unit tests | **25/25 passed** |
+| Engine unit tests | **30/30 passed** |
 | Chromium browser workflow | **Passed** (selection, editing, parse error, compatibility, suite, export, mobile, no external requests) |
 | Synthetic regression collection | **12/12 expectations met** · 4 valid exchanges, 8 rejected exchanges |
 | Candidate regression run | **3 regressions** against original expectations: CF-01, CF-02, CF-08 |
@@ -101,3 +102,12 @@ QA boundary: edited JSON and CLI input are bounded to 524,288 UTF-16 code units,
 
 Duplicate object-member names in pasted or file-based JSON are rejected, including escaped spellings of the same member. This prevents silently validating only the last value of ambiguous API evidence.
 Numerical evidence that mathematically represents a noninteger but rounds to an integer in JavaScript is also rejected (for example, `1.0000000000000001` or `1e-400`). This prevents an integer contract from incorrectly accepting a fractional payload; ordinary representable decimals and exact integer forms such as `100e-2` remain accepted.
+
+### Replay a release with your own examples
+
+1. In **Compatibility diff**, paste the baseline and candidate contracts. The bundled warehouse pair also works without editing.
+2. Open **Release replay** and paste the same labeled fixture array the CLI accepts (1–50 cases; 65,536 UTF-16 units per document). Large contract/fixture combinations may need smaller batches. Press **Replay both versions**. The included 12 exchanges produce three new regressions.
+3. A *new regression* met its expectation before but no longer does, including a formerly rejected negative example that now passes. *Recovered* means the reverse; *still failing* and *stable* indicate unchanged expectation failures and successes.
+4. Choose **Only changed verdicts** to focus the table. **View evidence** shows both validations and the original exchange; **Export report** always saves all cases including both contracts, even when filtered.
+
+This is a fixture-based check, not a proof of compatibility. Two versions can both reject a case for different reasons. Inspect the evidence for details. Imported exchanges remain in this tab only, are never sent to any API, and are cleared by **Reset fixtures** or reloading. Do not include private payloads in shared exports.
